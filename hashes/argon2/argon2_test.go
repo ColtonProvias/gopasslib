@@ -211,6 +211,16 @@ func TestProtoValidation(t *testing.T) {
 		})
 	}
 }
+func mustNewHasher(t *testing.T, params argon2.Params) *argon2.Hasher {
+	t.Helper()
+
+	h, err := argon2.New(params)
+	if err != nil {
+		t.Fatalf("argon2.New() failed: %v", err)
+	}
+
+	return h
+}
 func TestHashAndVerify(t *testing.T) {
 	for _, test := range []struct {
 		name    string
@@ -229,7 +239,7 @@ func TestHashAndVerify(t *testing.T) {
 			ctx := context.Background()
 			password := []byte("test-password")
 
-			h, err := argon2.New(argon2.Params{
+			h := mustNewHasher(t, argon2.Params{
 				Variant:    test.variant,
 				HashLength: 32,
 				SaltLength: 16,
@@ -237,9 +247,6 @@ func TestHashAndVerify(t *testing.T) {
 				MemoryKiB:  64,
 				Threads:    2,
 			})
-			if err != nil {
-				t.Fatalf("argon2.New() failed: %v", err)
-			}
 
 			hashed, err := h.Hash(ctx, password)
 			if err != nil {
@@ -271,7 +278,7 @@ func TestRandomSalt(t *testing.T) {
 	ctx := context.Background()
 	password := []byte("test-password")
 
-	h, err := argon2.New(argon2.Params{
+	h := mustNewHasher(t, argon2.Params{
 		Variant:    argon2.VariantID,
 		HashLength: 32,
 		SaltLength: 16,
@@ -279,9 +286,6 @@ func TestRandomSalt(t *testing.T) {
 		MemoryKiB:  64,
 		Threads:    2,
 	})
-	if err != nil {
-		t.Fatalf("argon2.New() failed: %v", err)
-	}
 
 	first, err := h.Hash(ctx, password)
 	if err != nil {
@@ -316,7 +320,7 @@ func TestVerifyWithDifferentHasher(t *testing.T) {
 	ctx := context.Background()
 	password := []byte("test-password")
 
-	original, err := argon2.New(argon2.Params{
+	original := mustNewHasher(t, argon2.Params{
 		Variant:    argon2.VariantI,
 		HashLength: 32,
 		SaltLength: 16,
@@ -324,9 +328,6 @@ func TestVerifyWithDifferentHasher(t *testing.T) {
 		MemoryKiB:  64,
 		Threads:    1,
 	})
-	if err != nil {
-		t.Fatalf("original argon2.New() failed: %v", err)
-	}
 
 	hashed, err := original.Hash(ctx, password)
 	if err != nil {
@@ -335,7 +336,7 @@ func TestVerifyWithDifferentHasher(t *testing.T) {
 
 	msg := hashed.ProtoMessage()
 
-	updated, err := argon2.New(argon2.Params{
+	updated := mustNewHasher(t, argon2.Params{
 		Variant:    argon2.VariantID,
 		HashLength: 64,
 		SaltLength: 32,
@@ -343,9 +344,6 @@ func TestVerifyWithDifferentHasher(t *testing.T) {
 		MemoryKiB:  128,
 		Threads:    2,
 	})
-	if err != nil {
-		t.Fatalf("updated argon2.New() failed: %v", err)
-	}
 
 	loaded, err := updated.FromMessage(msg)
 	if err != nil {
@@ -476,7 +474,7 @@ func TestNewOverflowValidation(t *testing.T) {
 	}
 }
 func TestContextCancellation(t *testing.T) {
-	h, err := argon2.New(argon2.Params{
+	h := mustNewHasher(t, argon2.Params{
 		Variant:    argon2.VariantID,
 		HashLength: 32,
 		SaltLength: 16,
@@ -484,9 +482,6 @@ func TestContextCancellation(t *testing.T) {
 		MemoryKiB:  64,
 		Threads:    2,
 	})
-	if err != nil {
-		t.Fatalf("argon2.New() failed: %v", err)
-	}
 
 	password := []byte("test-password")
 
@@ -523,7 +518,7 @@ func TestByteSliceOwnership(t *testing.T) {
 	ctx := context.Background()
 	password := []byte("test-password")
 
-	h, err := argon2.New(argon2.Params{
+	h := mustNewHasher(t, argon2.Params{
 		Variant:    argon2.VariantID,
 		HashLength: 32,
 		SaltLength: 16,
@@ -531,9 +526,6 @@ func TestByteSliceOwnership(t *testing.T) {
 		MemoryKiB:  64,
 		Threads:    2,
 	})
-	if err != nil {
-		t.Fatalf("argon2.New() failed: %v", err)
-	}
 
 	hashed, err := h.Hash(ctx, password)
 	if err != nil {
@@ -582,10 +574,7 @@ func TestKnownAnswerVectors(t *testing.T) {
 	password := []byte("password")
 	salt := []byte("somesalt")
 
-	h, err := argon2.New(argon2.Params{})
-	if err != nil {
-		t.Fatalf("argon2.New() failed: %v", err)
-	}
+	h := mustNewHasher(t, argon2.Params{})
 
 	// Test vectors from golang.org/x/crypto/argon2,
 	// generated using the reference Argon2 CLI.
